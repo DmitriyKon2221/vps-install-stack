@@ -1,10 +1,10 @@
-﻿# AmneziaWG + private web panel
+﻿# AmneziaWG и приватная веб-панель
 
-This `awg-only` branch installs **AmneziaWG 3** with **AWG-Easy 3** on a fresh Ubuntu 24.04 x86_64 VPS. Hysteria is not installed. A simple status page is served on TCP/80 unless `--no-web` is used.
+Ветка `awg-only` устанавливает **AmneziaWG 3** и панель **AWG-Easy 3** на чистый сервер с Ubuntu 24.04 (x86_64). Hysteria в этой сборке нет. По умолчанию на TCP-порту `80` также открывается простая страница состояния; её можно отключить параметром `--no-web`.
 
-## Install
+## Установка
 
-Run as root on a fresh server:
+Подключитесь к новому серверу по SSH и выполните от имени `root`:
 
 ```bash
 apt-get update && apt-get install -y git curl
@@ -13,25 +13,35 @@ cd vps-install-stack
 bash install.sh
 ```
 
-Options: `--host PUBLIC_IPV4`, `--awg-port UDP_PORT` (default `443`), `--no-web`. The server must allow SSH TCP/22 and AWG UDP/443 in its provider firewall. The optional status page needs TCP/80. The private panel listens at `http://10.8.0.1:51821/` and is accessible to the initial Home profile. On machines with less than 1.5 GB RAM and no swap, the installer adds a 1 GiB `/swapfile`.
+Дополнительные параметры установщика:
 
-## Access files
+- `--host ВНЕШНИЙ_IPV4` — указать адрес сервера вручную, если он не определяется автоматически.
+- `--awg-port UDP-ПОРТ` — изменить порт AmneziaWG; по умолчанию `443`.
+- `--no-web` — не размещать страницу состояния на TCP-порту `80`.
 
-After successful health checks, root-only files appear in `/root/vps-access`:
+Во внешнем firewall провайдера должны быть разрешены SSH `TCP/22` и порт AmneziaWG `UDP/443` (или выбранный вами UDP-порт). Для страницы состояния дополнительно нужен `TCP/80`. Панель работает по адресу `http://10.8.0.1:51821/` и доступна через VPN с первоначального профиля **Home**. На сервере с менее чем 1,5 ГБ ОЗУ и без swap установщик создаёт файл подкачки `/swapfile` размером 1 ГБ.
 
-- `awg-admin.txt` — first Home profile for AmneziaVPN (`vpn://`). Its full tunnel markers are normalized for site split tunneling.
-- `panel.txt` — private panel address and password.
-- `server.txt` — public IP and ports, without secrets.
+## Файлы доступа
 
-For another device, create a separate Home or Guest profile in the panel. Downloaded `vpn://` exports from the panel may need normalization before import to AmneziaVPN:
+После успешной установки файлы появляются в каталоге `/root/vps-access`, доступном только пользователю `root`:
+
+| Файл | Содержимое |
+| --- | --- |
+| `awg-admin.txt` | Первый профиль Home для AmneziaVPN в формате `vpn://`; подготовлен для раздельного туннелирования сайтов. |
+| `panel.txt` | Адрес приватной панели и пароль. |
+| `server.txt` | Внешний IP-адрес и порты без секретов. |
+
+Для каждого следующего устройства создавайте отдельный профиль Home или Guest в панели. Ссылку `vpn://`, скачанную из панели, при необходимости можно подготовить для AmneziaVPN перед импортом:
 
 ```bash
-python3 fix-amnezia-profile.py source.txt compatible.txt
+python3 fix-amnezia-profile.py исходный.txt совместимый.txt
 ```
 
-Do not publish these files. The installer generates keys and passwords on the VPS, stores them with root-only permissions, disables AWG-Easy automatic updates, and pins the AWG source revision and container digest. It refuses to overwrite an existing installation. If it fails after making changes, inspect `/root/.vps-install-stack-stage` before retrying.
+Скрипт создаёт новый файл, сохраняя исходный профиль и его ключи. Для приложения AmneziaWG используйте конфигурацию `.conf` из панели.
 
-## Check
+Не публикуйте файлы доступа. Ключи и пароли генерируются на самом сервере и сохраняются с правами только для `root`. Автоматическое обновление AWG-Easy отключено; версия исходного кода и образ Docker закреплены. Установщик не перезаписывает существующую установку. Если он завершился с ошибкой после начала настройки, проверьте `/root/.vps-install-stack-stage` перед повторным запуском.
+
+## Проверка
 
 ```bash
 docker inspect -f '{{.State.Health.Status}}' awg-easy-3
@@ -39,4 +49,4 @@ systemctl is-active vps-stack-firewall.service
 curl -fsS http://10.8.0.1:51821/ >/dev/null
 ```
 
-The panel is only available while connected to a Home profile. If site split tunneling is set to “only listed addresses through VPN”, add `10.8.0.1/32` to that list to reach the panel.
+Контейнер должен показать `healthy`, служба firewall — `active`. Панель открывается в браузере после подключения профиля Home. Если в AmneziaVPN выбран режим «Только адреса из списка должны открываться через VPN», добавьте `10.8.0.1/32` в этот список для доступа к панели.
